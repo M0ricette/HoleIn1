@@ -117,12 +117,12 @@ def main(argv=None) -> int:
         sources = [s for s in sources if s.nom in voulues]
 
     try:
-        suivi = candidatures.charger()
-    except Exception as e:  # le Sheet est un bonus : la recherche continue sans lui
-        log.warning("Google Sheet des candidatures illisible : %s", e.__class__.__name__)
+        suivi = candidatures.charger(args.sortie)
+    except Exception as e:  # le suivi est un bonus : la recherche continue sans lui
+        log.warning("Fichier de candidatures illisible : %s", e.__class__.__name__)
         suivi = None
     if suivi:
-        log.info("%d candidatures lues dans le Google Sheet", len(suivi.candidatures))
+        log.info("%d candidatures dans le suivi", len(suivi.candidatures))
 
     offres, bilan = collecter(sources, profil, nouvelle_session(), args.max_details, suivi)
 

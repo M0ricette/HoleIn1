@@ -23,7 +23,7 @@ class Offre:
     description: str = ""
     experience_min: int | None = None  # années, quand la source le donne
     secteur_public: bool = False
-    deja_postule: str | None = None  # date de candidature trouvée dans le Google Sheet
+    deja_postule: str | None = None  # date de candidature trouvée dans le suivi
     # Rempli par le scoring
     score: int = 0
     raisons: list[str] = field(default_factory=list)
