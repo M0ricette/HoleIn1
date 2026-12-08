@@ -1,0 +1,83 @@
+name: Récap du matin
+
+# Deux créneaux pour couvrir heure d'hiver et heure d'été : le job ne tourne qu'une fois
+# par jour, à partir de 7h à Paris, pour que tout soit prêt avant 8h.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: "Sources à lancer, séparées par des virgules (vide = toutes)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: recap-matin
+  cancel-in-progress: false
+
+jobs:
+  offres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Récupérer la branche de données
+        run: |
+          if git ls-remote --exit-code --heads origin donnees >/dev/null; then
+            git fetch origin donnees:donnees
+            git worktree add donnees donnees
+          else
+            git worktree add --orphan -b donnees donnees
+          fi
+
+      - name: Déjà fait aujourd'hui ?
+        id: garde
+        run: |
+          jour=$(TZ=Europe/Paris date +%F)
+          heure=$(TZ=Europe/Paris date +%-H)
+          if [ "${{ github.event_name }}" = "schedule" ] && { [ "$heure" -lt 7 ] || [ -f "donnees/offres/$jour.json" ]; }; then
+            echo "lancer=non" >> "$GITHUB_OUTPUT"
+            echo "Rien à faire : $heure h à Paris, ou récap du $jour déjà produit."
+          else
+            echo "lancer=oui" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.garde.outputs.lancer == 'oui'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer
+        if: steps.garde.outputs.lancer == 'oui'
+        run: pip install -r requirements.txt
+
+      - name: Chercher les offres
+        if: steps.garde.outputs.lancer == 'oui'
+        env:
+          FT_CLIENT_ID: ${{ secrets.FT_CLIENT_ID }}
+          FT_CLIENT_SECRET: ${{ secrets.FT_CLIENT_SECRET }}
+          SOURCES: ${{ github.event.inputs.sources }}
+        run: |
+          if [ -n "$SOURCES" ]; then
+            python -m holein1.offres --sortie donnees --sources "$SOURCES"
+          else
+            python -m holein1.offres --sortie donnees
+          fi
+
+      - name: Enregistrer les données
+        if: steps.garde.outputs.lancer == 'oui'
+        working-directory: donnees
+        run: |
+          git config user.name "holein1-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Aucun changement"; exit 0; fi
+          git commit -m "Offres du $(TZ=Europe/Paris date +%F)"
+          git push origin donnees
