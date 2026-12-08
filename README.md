@@ -7,33 +7,40 @@ Chaque matin à 7h, un workflow GitHub Actions collecte ce qui compte pour ma re
 | Module | État |
 |---|---|
 | Recherche d'offres | ✅ en place |
-| Tri des mails | à venir |
+| Tri des mails | ✅ en place |
 | Veille cyber et topo d'entretien | à venir |
 | Page privée, notes et to-do | à venir |
 | Notions, ISO 27001, prépa entretiens | à venir |
 
 ## Recherche d'offres
 
-Sept sources sont interrogées avec les requêtes de [`profil.yaml`](profil.yaml), filtrées sur l'Île-de-France quand le site le permet : Welcome to the Jungle via son index de recherche public, l'APEC, Choisir le service public, Emploi Territorial, HelloWork, France Travail et Talent.com. LinkedIn bloque les serveurs de GitHub, ses offres arriveront donc par les alertes mail avec le module de tri des mails.
+Sept sources sont interrogées avec les requêtes de [`profil.yaml`](profil.yaml), filtrées sur l'Île-de-France quand le site le permet : Welcome to the Jungle via son index de recherche public, l'APEC, Choisir le service public, Emploi Territorial, HelloWork, France Travail et Talent.com. LinkedIn bloque les serveurs de GitHub : ses offres, comme celles d'Indeed, arrivent par les alertes mail que lit le module suivant.
 
 La collecte se fait en deux temps pour rester légère avec les sites. Un premier tri sur l'intitulé écarte ce qui ne parle ni de cyber, ni de GRC, ni de protection des données, ni d'IT, puis la fiche complète n'est téléchargée que pour les offres restantes. Chaque offre reçoit ensuite un score local, sans appel à une IA, avec la liste des raisons qui l'expliquent : thème du poste, niveau demandé, type de contrat, lieu, secteur public. Les postes seniors ou demandant cinq ans d'expérience et plus sont plafonnés sous le seuil.
 
-Les offres déjà vues sont mémorisées en SQLite pour que le récap ne remonte que les nouveautés. Les résultats sont écrits sur la branche `donnees` et affichés dans le résumé de chaque exécution.
+Les offres déjà vues sont mémorisées en SQLite pour que le récap ne remonte que les nouveautés, et celles qui figurent déjà dans mon Google Sheet de suivi des candidatures sont signalées pour ne pas postuler deux fois.
 
-### Lancer en local
+## Tri des mails
+
+Gmail est lu par IMAP en lecture seule, depuis le passage de la veille : aucun mail n'est marqué comme lu, déplacé ni supprimé. Les alertes LinkedIn et Indeed sont transformées en offres et passent par le même score que les autres sources. Le reste est classé par Claude en réponses de recruteurs, actions à faire et simple information, avec pour chacun un résumé, l'action à mener et une échéance s'il y en a une. Une réponse de recruteur est reliée à la ligne correspondante du Google Sheet, et un refus pas encore noté y est signalé.
+
+Le contenu des mails est traité comme une donnée non fiable : il est passé au modèle entre balises dont il ne peut pas sortir, le modèle n'a aucun outil et sa réponse est validée champ par champ avant d'être gardée. Un mail piégé peut au pire être mal rangé.
+
+## Confidentialité
+
+Ce repo ne contient que du code. Les données, c'est-à-dire mails triés, candidatures et récaps, vont dans un repo privé séparé, et le résumé public de chaque exécution n'affiche que des chiffres. La mise en place des accès est décrite dans [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
+
+## Lancer en local
 
 ```bash
 pip install -r requirements.txt
 python -m holein1.offres --essai                    # n'enregistre rien en base
 python -m holein1.offres --sources wttj,csp --max-details 10
+python -m holein1.mails                             # demande GMAIL_USER et GMAIL_APP_PASSWORD
 python -m pytest -q
 ```
 
 Les réglages se font dans `profil.yaml` : requêtes, mots-clés et leurs points, seuil, contrats, exclusions.
-
-### Secrets optionnels
-
-`FT_CLIENT_ID` et `FT_CLIENT_SECRET` activent l'API officielle de France Travail, plus complète que les pages publiques. Ils se créent gratuitement sur francetravail.io et s'ajoutent dans Settings › Secrets and variables › Actions.
 
 ## Crédits
 
