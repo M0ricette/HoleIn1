@@ -1,6 +1,8 @@
 """Récap Markdown des offres du jour, lisible sur GitHub en attendant la page privée."""
 from __future__ import annotations
 
+MAX_NOUVELLES = 25
+
 NOMS = {"wttj": "Welcome to the Jungle", "apec": "APEC", "csp": "Choisir le service public",
         "emploi_territorial": "Emploi Territorial", "hellowork": "HelloWork",
         "francetravail": "France Travail", "talent": "Talent.com"}
@@ -20,7 +22,10 @@ def rapport_markdown(donnees: dict) -> str:
     out.append(f"{len(nouvelles)} nouvelle(s) offre(s) au-dessus du seuil, {len(deja)} déjà vue(s) et toujours en ligne.")
     out.append("")
     if nouvelles:
-        out += ["### Nouvelles", ""] + [_ligne(o) for o in nouvelles] + [""]
+        out += ["### Nouvelles", ""] + [_ligne(o) for o in nouvelles[:MAX_NOUVELLES]] + [""]
+        if len(nouvelles) > MAX_NOUVELLES:
+            out += [f"<details><summary>{len(nouvelles) - MAX_NOUVELLES} autres nouveautés</summary>", ""]
+            out += [_ligne(o) for o in nouvelles[MAX_NOUVELLES:]] + ["", "</details>", ""]
     if deja:
         out += ["<details><summary>Déjà vues</summary>", ""] + [_ligne(o) for o in deja[:30]] + ["", "</details>", ""]
     out += ["### État des sources", "", "| Source | Offres lues | Pertinentes sur le titre | Fiches lues | Erreurs |",

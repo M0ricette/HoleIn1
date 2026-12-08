@@ -31,6 +31,9 @@ def parser_liste(html: str) -> list[Offre]:
         sous = li.select_one("p.subtext, .subtext")
         if sous:
             parties = [p.strip() for p in " ".join(sous.get_text(" ").split()).split(" - ") if p.strip()]
+            # Sans nom d'entreprise, la ligne commence directement par le département : « 78 - Vélizy »
+            if parties and parties[0].isdigit():
+                parties.insert(0, "")
             entreprise = parties[0] if parties else ""
             lieu = " - ".join(parties[1:]) or None
         c = li.select_one("p.contrat:not(.visible-xs), p.contrat, dd")

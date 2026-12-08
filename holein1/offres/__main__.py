@@ -18,29 +18,58 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import requests
+
 from holein1.offres.http import nouvelle_session, pause
 from holein1.offres.modele import Offre
 from holein1.offres.rapport import rapport_markdown
 from holein1.offres.scoring import charger_profil, pertinente_sur_titre, scorer, RACINE
 from holein1.offres.sources import toutes_les_sources
 from holein1.offres.stockage import Stockage
+from holein1.offres.texte import normaliser
 
 log = logging.getLogger("holein1.offres")
+
+# Types de contrat venant du JSON-LD ou des sites, ramenés aux libellés du profil
+CONTRATS = {
+    "full time": None, "temps plein": None, "other": None, "part time": "Temps partiel",
+    "intern": "Stage", "internship": "Stage", "temporary": "CDD", "contractor": "Freelance",
+    "profession liberale": "Freelance", "contrat a duree indeterminee": "CDI",
+    "contrat a duree determinee": "CDD", "volunteer": "Bénévolat",
+}
+
+
+def contrat_normalise(contrat: str | None) -> str | None:
+    if not contrat:
+        return None
+    cle = normaliser(contrat).replace("_", " ").replace("-", " ")
+    return CONTRATS[cle] if cle in CONTRATS else contrat
 
 
 def collecter(sources, profil, session, max_details: int) -> tuple[list[Offre], dict]:
     bilan = {}
     retenues: dict[str, Offre] = {}
     for src in sources:
-        debut, vues, erreurs = time.time(), {}, []
+        debut, vues, erreurs, bloquee = time.time(), {}, [], False
         for requete in profil.requetes:
+            if bloquee:
+                break
             for page in range(src.pages):
                 try:
                     lot = src.lister(session, requete, page)
+                except requests.HTTPError as e:
+                    code = e.response.status_code if e.response is not None else None
+                    if code in (401, 403, 429):  # le site refuse les serveurs GitHub : inutile d'insister
+                        erreurs.append(f"accès refusé ({code}), source ignorée pour aujourd'hui")
+                        bloquee = True
+                        break
+                    erreurs.append(f"{requete!r} p{page + 1} : HTTP {code}")
+                    break
                 except Exception as e:  # une source en panne ne bloque pas les autres
                     erreurs.append(f"{requete!r} p{page + 1} : {e.__class__.__name__} {str(e)[:120]}")
                     break
                 for o in lot:
+                    o.contrat = contrat_normalise(o.contrat)
                     vues.setdefault(o.source_id, o)
                 pause(0.5, 1.2)
                 if len(lot) < 10:

@@ -53,7 +53,14 @@ class Apec(Source):
     nom = "apec"
     pages = 2
 
+    def __init__(self):
+        self._prechauffee = False
+
     def lister(self, session, requete, page):
+        if not self._prechauffee:
+            # Comme un navigateur : la page de recherche d'abord, pour les cookies de session
+            session.get(EN_TETES_API["referer"], timeout=20)
+            self._prechauffee = True
         corps = {
             "motsCles": requete, "lieux": [LIEU_IDF], "fonctions": [], "secteursActivite": [],
             "typesContrat": [], "typesConvention": ["143684", "143685", "143686", "143687", "143706"],
