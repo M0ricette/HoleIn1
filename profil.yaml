@@ -1,0 +1,93 @@
+# Profil utilisé par la recherche d'offres. Tout se règle ici, sans toucher au code.
+
+# Recherches lancées sur chaque site, chaque matin
+requetes:
+  - cybersécurité
+  - sécurité des systèmes d'information
+  - GRC cybersécurité
+  - RSSI
+  - analyste SOC
+  - conformité RGPD
+  - protection des données
+  - sensibilisation cybersécurité
+  - audit sécurité informatique
+  - gouvernance IA
+
+# Score minimal pour qu'une offre apparaisse dans le récap
+seuil: 45
+
+# Mots-clés et points : ce qui est dans le titre pèse bien plus que la description.
+domaine:
+  # Cœur de cible : un de ces termes dans le titre suffit presque à passer le seuil
+  coeur:
+    titre: 45
+    description: 15
+    termes: [cybersecurite, cyber, cyberdefense, securite des systemes d'information, securite du si, ssi, rssi,
+             securite informatique, securite it, security, soc, cert, csirt, pssi, iso 27001,
+             securite de l'information, cybersecurity, infosec]
+  # Ce que tu aimes le plus : gros bonus dans le titre
+  favoris:
+    titre: 25
+    description: 4  # par thème distinct trouvé (favoris ou annexes), jusqu'à 3 thèmes
+    termes: [grc, gouvernance, conformite, rgpd, gdpr, dpo, protection des donnees,
+             donnees personnelles, privacy, data protection, ai act, sensibilisation, phishing,
+             hameconnage, nis2, nis 2, ebios, iso 27005]
+  # Thèmes voisins : petit bonus
+  annexes:
+    titre: 10
+    termes: [ia, intelligence artificielle, audit, risques, dora, pca, pra, controle interne]
+  # IT proche, utile si l'offre parle aussi de sécurité
+  it:
+    titre: 8
+    description: 3
+    termes: [systemes d'information, support informatique, it operations, administrateur systemes,
+             infrastructure, ingenieur systemes, controle interne si, auditeur si, auditeur it]
+
+# Niveau : tu vises junior / premier poste
+niveau:
+  bonus_junior: [junior, debutant, jeune diplome, premiere experience, 0 a 2 ans, 0-2 ans,
+                 1 a 2 ans, 1-2 ans, sortie d'ecole, graduate, entry level]
+  malus_senior: [senior, lead, principal, manager, head of, directeur, directrice, responsable de,
+                 chef de service, expert, confirme, confirmee, architecte, sr.]
+  experience_max_ans: 3
+  points_junior: 10
+  # Poste senior, ou 5 ans d'expérience et plus : le score ne dépasse jamais ce plafond,
+  # donc l'offre reste sous le seuil
+  plafond_senior: 40
+  # 4 ans demandés : simple malus
+  points_experience: -15
+
+# Contrats
+contrats:
+  CDI: 10
+  Stage: 6
+  VIE: 6
+  CDD: 2
+  Contractuel: 4
+  Titulaire ou contractuel: 2
+  Alternance: -100
+  Freelance: -40
+  Intérim: -20
+  Remplacement: -5
+
+# Lieu : Paris et proche banlieue avant tout
+lieu:
+  idf: 10
+  hors_idf: -60
+
+# Bonus fonction publique, que tu vises aussi
+secteur_public: 6
+
+# Titres à écarter d'office
+exclusions: [alternance, alternant, apprenti, apprentissage, commercial, commerciale, account executive,
+             business developer, sales, technico-commercial, ingenieur d'affaires, agent de securite,
+             agent de surete, securite incendie, ssiap, securite des parcs, securisation, gardiennage,
+             securite routiere, securite civile, hygiene et securite, qhse, hse, securite alimentaire,
+             securite sociale, chef de cuisine, magasinier, recrutement, recruteur, talent acquisition]
+
+# Titres moins adaptés à ton profil, sans être exclus
+malus_titre:
+  points: -25
+  termes: [developpeur, developer, full stack, fullstack, data scientist, pentest, pentester,
+           test d'intrusion, tests d'intrusion, red team, offensive, reverse engineering, juriste, avocat,
+           professeur, enseignant, formateur]
