@@ -25,7 +25,7 @@ L'accès se fait par IMAP avec un mot de passe d'application, révocable à tout
 
 ## 3. Claude
 
-Secret `ANTHROPIC_API_KEY`, créé sur https://console.anthropic.com. Le modèle par défaut est Claude Haiku. Pour en changer, ajouter une *variable* (pas un secret) `LLM_MODEL`.
+Secret `ANTHROPIC_API_KEY`, créé sur https://console.anthropic.com. Le modèle par défaut est Claude Haiku. Pour en changer, ajouter une *variable* (pas un secret) `LLM_MODEL`. La veille cyber utilise Claude Sonnet, modifiable par la variable `VEILLE_MODEL`.
 
 ## 4. Suivi des candidatures
 

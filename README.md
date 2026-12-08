@@ -8,7 +8,7 @@ Chaque matin à 7h, un workflow GitHub Actions collecte ce qui compte pour ma re
 |---|---|
 | Recherche d'offres | ✅ en place |
 | Tri des mails | ✅ en place |
-| Veille cyber et topo d'entretien | à venir |
+| Veille cyber et topo d'entretien | ✅ en place |
 | Page privée, notes et to-do | à venir |
 | Notions, ISO 27001, prépa entretiens | à venir |
 
@@ -26,6 +26,12 @@ Gmail est lu par IMAP en lecture seule, depuis le passage de la veille : aucun m
 
 Le contenu des mails est traité comme une donnée non fiable : il est passé au modèle entre balises dont il ne peut pas sortir, le modèle n'a aucun outil et sa réponse est validée champ par champ avant d'être gardée. Un mail piégé peut au pire être mal rangé.
 
+## Veille cyber
+
+Une douzaine de flux sont lus chaque matin : le CERT-FR, Le Monde Informatique, ZATAZ, Numerama, la CNIL, BleepingComputer, The Hacker News, The Record, SecurityWeek, Krebs on Security et Dark Reading, ainsi que le catalogue de la CISA des failles réellement exploitées. Les articles qui parlent du même événement sont regroupés, puis Claude retient les sujets qui comptent et rédige un topo d'entretien : un paragraphe d'une minute, à la première personne, pour répondre à « quelle actualité cyber vous a marqué récemment ? », avec la relance probable du recruteur et les notions à maîtriser. Tous les topos sont gardés pour réviser avant un entretien.
+
+Comme pour les mails, le texte des articles est une donnée non fiable : le modèle ne désigne les articles que par leur numéro, si bien que les liens affichés sont toujours ceux des flux.
+
 ## Confidentialité
 
 Ce repo ne contient que du code. Les données, c'est-à-dire mails triés, candidatures et récaps, vont dans un repo privé séparé, et le résumé public de chaque exécution n'affiche que des chiffres. La mise en place des accès est décrite dans [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md).
@@ -37,6 +43,7 @@ pip install -r requirements.txt
 python -m holein1.offres --essai                    # n'enregistre rien en base
 python -m holein1.offres --sources wttj,csp --max-details 10
 python -m holein1.mails                             # demande GMAIL_USER et GMAIL_APP_PASSWORD
+python -m holein1.veille                            # Claude facultatif : ANTHROPIC_API_KEY
 python -m pytest -q
 ```
 
