@@ -47,8 +47,8 @@ domaine:
 niveau:
   bonus_junior: [junior, debutant, jeune diplome, premiere experience, 0 a 2 ans, 0-2 ans,
                  1 a 2 ans, 1-2 ans, sortie d'ecole, graduate, entry level]
-  malus_senior: [senior, lead, principal, manager, head of, directeur, directrice, responsable de,
-                 chef de service, expert, confirme, confirmee, architecte, sr.]
+  malus_senior: [senior, lead, principal, manager, head of, directeur, directrice, responsable,
+                 chef de service, chef du bureau, chef de bureau, expert, confirme, confirmee, architecte, sr.]
   experience_max_ans: 3
   points_junior: 10
   # Poste senior, ou 5 ans d'expérience et plus : le score ne dépasse jamais ce plafond,
@@ -83,7 +83,8 @@ exclusions: [alternance, alternant, apprenti, apprentissage, commercial, commerc
              business developer, sales, technico-commercial, ingenieur d'affaires, agent de securite,
              agent de surete, securite incendie, ssiap, securite des parcs, securisation, gardiennage,
              securite routiere, securite civile, hygiene et securite, qhse, hse, securite alimentaire,
-             securite sociale, chef de cuisine, magasinier, recrutement, recruteur, talent acquisition]
+             securite sociale, chef de cuisine, magasinier, recrutement, recruteur, talent acquisition,
+             avant vente, avant-vente, presales, pre-sales, freelance, benevolat, benevole]
 
 # Titres moins adaptés à ton profil, sans être exclus
 malus_titre:

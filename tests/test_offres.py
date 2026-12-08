@@ -197,3 +197,36 @@ def test_talent_et_francetravail():
     assert "Voir plus" not in o.description
     ft = francetravail.parser_liste((FIX / "ft_liste.html").read_text(encoding="utf-8"))
     assert len(ft) == 2 and ft[0].departement == "94" and ft[0].contrat == "CDI" and ft[0].entreprise == "AISI"
+
+
+def test_corrections_premier_passage(profil):
+    from holein1.offres.__main__ import contrat_normalise
+    from holein1.offres.rapport import rapport_markdown
+    assert contrat_normalise("FULL_TIME") is None and contrat_normalise("Profession libérale") == "Freelance"
+    assert contrat_normalise("CDI") == "CDI"
+    assert scorer(offre(titre="Responsable Cybersécurité GRC - Paris", contrat="CDI", departement="75"), profil).score < profil.seuil
+    assert scorer(offre(titre="Ingénieur Avant Vente Cybersécurité", departement="75"), profil).score == 0
+    assert scorer(offre(titre="Consultant GRC Cybersécurité - Freelance", departement="75"), profil).score == 0
+    md = rapport_markdown({"jour": "j", "bilan": {}, "offres": [
+        {**offre(titre=f"Analyste SOC {i}", score=70).vers_dict(), "nouvelle": True} for i in range(30)]})
+    assert "5 autres nouveautés" in md
+
+
+def test_source_bloquee_abandonnee_vite(monkeypatch):
+    import requests
+    from holein1.offres import __main__ as m
+    from holein1.offres.sources import Source
+    appels = []
+
+    class Bloquee(Source):
+        nom = "bloquee"
+
+        def lister(self, session, requete, page):
+            appels.append(requete)
+            rep = requests.Response()
+            rep.status_code = 403
+            raise requests.HTTPError(response=rep)
+
+    monkeypatch.setattr(m, "pause", lambda *a, **k: None)
+    _, bilan = m.collecter([Bloquee()], charger_profil(), None, 0)
+    assert len(appels) == 1 and len(bilan["bloquee"]["erreurs"]) == 1
