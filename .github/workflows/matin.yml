@@ -31,12 +31,12 @@ jobs:
     env:
       DONNEES_PRIVEES: ${{ secrets.DONNEES_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Les données vivent dans un repo privé : mails, candidatures et offres ne sont jamais publics.
       - name: Récupérer les données privées
         if: env.DONNEES_PRIVEES == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/HoleIn1-donnees
           token: ${{ secrets.DONNEES_TOKEN }}
@@ -75,7 +75,7 @@ jobs:
             echo "lancer=oui" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.garde.outputs.lancer == 'oui'
         with:
           python-version: "3.12"
@@ -93,18 +93,22 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
-          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
-          CANDIDATURES_SHEET_ID: ${{ secrets.CANDIDATURES_SHEET_ID }}
         run: python -m holein1.mails --sortie donnees
+
+      - name: Veille cyber
+        if: steps.garde.outputs.lancer == 'oui'
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          VEILLE_MODEL: ${{ vars.VEILLE_MODEL }}
+        run: python -m holein1.veille --sortie donnees
 
       - name: Chercher les offres
         if: steps.garde.outputs.lancer == 'oui'
         env:
           FT_CLIENT_ID: ${{ secrets.FT_CLIENT_ID }}
           FT_CLIENT_SECRET: ${{ secrets.FT_CLIENT_SECRET }}
-          # Le Google Sheet n'est lu que si les données restent privées
-          GOOGLE_SA_JSON: ${{ env.DONNEES_PRIVEES == 'true' && secrets.GOOGLE_SA_JSON || '' }}
-          CANDIDATURES_SHEET_ID: ${{ env.DONNEES_PRIVEES == 'true' && secrets.CANDIDATURES_SHEET_ID || '' }}
           HOLEIN1_ALERTES: donnees/mails/alertes.json
           SOURCES: ${{ inputs.sources }}
         run: |
