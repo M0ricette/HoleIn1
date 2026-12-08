@@ -9,9 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       sources:
-        description: "Sources à lancer, séparées par des virgules (vide = toutes)"
+        description: "Sources d'offres à lancer, séparées par des virgules (vide = toutes)"
         required: false
         default: ""
+      forcer:
+        description: "Relancer même si le récap du jour existe déjà"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,13 +25,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  offres:
+  recap:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      DONNEES_PRIVEES: ${{ secrets.DONNEES_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Récupérer la branche de données
+      # Les données vivent dans un repo privé : mails, candidatures et offres ne sont jamais publics.
+      - name: Récupérer les données privées
+        if: env.DONNEES_PRIVEES == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/HoleIn1-donnees
+          token: ${{ secrets.DONNEES_TOKEN }}
+          path: donnees
+
+      # Une seule fois : reprendre l'historique des offres de l'ancienne branche publique
+      - name: Reprendre l'historique public
+        if: env.DONNEES_PRIVEES == 'true'
+        run: |
+          if [ ! -f donnees/offres.db ] && git ls-remote --exit-code --heads origin donnees >/dev/null; then
+            git fetch -q origin donnees
+            git archive FETCH_HEAD | tar -x -C donnees
+            echo "Historique des offres repris depuis la branche publique."
+          fi
+
+      # Sans repo privé configuré, seules les offres tournent, sur la branche publique « donnees ».
+      - name: Récupérer la branche publique de données
+        if: env.DONNEES_PRIVEES != 'true'
         run: |
           if git ls-remote --exit-code --heads origin donnees >/dev/null; then
             git fetch origin donnees:donnees
@@ -41,7 +68,7 @@ jobs:
         run: |
           jour=$(TZ=Europe/Paris date +%F)
           heure=$(TZ=Europe/Paris date +%-H)
-          if [ "${{ github.event_name }}" = "schedule" ] && { [ "$heure" -lt 7 ] || [ -f "donnees/offres/$jour.json" ]; }; then
+          if [ "${{ inputs.forcer }}" != "true" ] && { [ -f "donnees/offres/$jour.json" ] || { [ "${{ github.event_name }}" = "schedule" ] && [ "$heure" -lt 7 ]; }; }; then
             echo "lancer=non" >> "$GITHUB_OUTPUT"
             echo "Rien à faire : $heure h à Paris, ou récap du $jour déjà produit."
           else
@@ -58,12 +85,28 @@ jobs:
         if: steps.garde.outputs.lancer == 'oui'
         run: pip install -r requirements.txt
 
+      - name: Trier les mails
+        if: steps.garde.outputs.lancer == 'oui' && env.DONNEES_PRIVEES == 'true'
+        continue-on-error: true  # une panne côté mails ne doit pas priver de la recherche d'offres
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+          CANDIDATURES_SHEET_ID: ${{ secrets.CANDIDATURES_SHEET_ID }}
+        run: python -m holein1.mails --sortie donnees
+
       - name: Chercher les offres
         if: steps.garde.outputs.lancer == 'oui'
         env:
           FT_CLIENT_ID: ${{ secrets.FT_CLIENT_ID }}
           FT_CLIENT_SECRET: ${{ secrets.FT_CLIENT_SECRET }}
-          SOURCES: ${{ github.event.inputs.sources }}
+          # Le Google Sheet n'est lu que si les données restent privées
+          GOOGLE_SA_JSON: ${{ env.DONNEES_PRIVEES == 'true' && secrets.GOOGLE_SA_JSON || '' }}
+          CANDIDATURES_SHEET_ID: ${{ env.DONNEES_PRIVEES == 'true' && secrets.CANDIDATURES_SHEET_ID || '' }}
+          HOLEIN1_ALERTES: donnees/mails/alertes.json
+          SOURCES: ${{ inputs.sources }}
         run: |
           if [ -n "$SOURCES" ]; then
             python -m holein1.offres --sortie donnees --sources "$SOURCES"
@@ -79,5 +122,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "Aucun changement"; exit 0; fi
-          git commit -m "Offres du $(TZ=Europe/Paris date +%F)"
-          git push origin donnees
+          git commit -m "Récap du $(TZ=Europe/Paris date +%F)"
+          git push origin HEAD
