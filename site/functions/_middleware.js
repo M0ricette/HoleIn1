@@ -60,18 +60,19 @@ function pageConnexion(erreur = "", statut = 200) {
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>HoleIn1</title>
 <style>
-@font-face{font-family:Bricolage;src:url(/fonts/bricolage.woff2) format("woff2-variations");font-weight:200 800;font-stretch:75% 100%}
-body{margin:0;min-height:100vh;display:grid;place-items:center;overflow:hidden;font-family:Bricolage,system-ui,sans-serif;background:#16213a;color:#e7ecf5}
-body::after{content:"";position:fixed;right:-8rem;bottom:-14rem;width:30rem;aspect-ratio:1;border-radius:50%;background:#ffc233}
-form{position:relative;z-index:1;width:min(360px,86vw)}
-h1{margin:0 0 .3rem;font-size:3.4rem;line-height:1;font-weight:760;font-stretch:78%;letter-spacing:-.035em;color:#fff}
-.sous{margin:0 0 1.6rem;color:#9fabc4}
-input{width:100%;box-sizing:border-box;padding:.8rem .9rem;border:1px solid #2f3d5e;border-radius:6px;font:inherit;font-size:1rem;background:#22304f;color:#fff}
+@font-face{font-family:Schibsted;src:url(/fonts/schibsted.woff2) format("woff2-variations");font-weight:400 900}
+body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:Schibsted,system-ui,sans-serif;background:#16213a;color:#e8ecf4;-webkit-font-smoothing:antialiased}
+form{width:min(340px,86vw)}
+.marque{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.25rem;color:#fff;margin:0 0 6px}
+.balle{width:30px;height:30px;border-radius:50%;background:#ffc233;color:#16213a;display:grid;place-items:center;font-size:.875rem;font-weight:800}
+.sous{margin:0 0 24px;color:#a3aec6}
+input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #2f3d5e;border-radius:7px;font:inherit;font-size:1rem;background:#1f2b48;color:#fff}
 input:focus{outline:2px solid #ffc233;outline-offset:2px}
-button{margin-top:.8rem;width:100%;padding:.8rem;border:0;border-radius:6px;background:#ffc233;color:#16213a;font:inherit;font-weight:650;font-size:1rem;cursor:pointer}
-p.erreur{color:#ff9b9b;margin:.9rem 0 0}
+button{margin-top:10px;width:100%;padding:10px;border:0;border-radius:7px;background:#ffc233;color:#16213a;font:inherit;font-weight:650;font-size:1rem;cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+button:active{transform:scale(.97)}
+p.erreur{color:#ff9b9b;margin:12px 0 0}
 </style></head><body><form method="post" action="/connexion">
-<h1>HoleIn1</h1><p class="sous">Le récap du matin de Simon.</p><input type="password" name="mot_de_passe" placeholder="Mot de passe" autocomplete="current-password" autofocus required>
+<h1 class="marque"><span class="balle">1</span>HoleIn1</h1><p class="sous">Le récap du matin de Simon.</p><input type="password" name="mot_de_passe" placeholder="Mot de passe" autocomplete="current-password" autofocus required>
 <button>Entrer</button>${erreur ? `<p class="erreur">${erreur}</p>` : ""}</form></body></html>`;
   return avecEntetes(new Response(html, { status: statut, headers: { "content-type": "text/html; charset=utf-8" } }), CSP_CONNEXION);
 }
