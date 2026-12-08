@@ -201,17 +201,18 @@ async function ajouterCandidature({ structure, poste, lien, plateforme, date }) 
 
 function afficherCandidatures() {
   const boite = $("#cand-table");
-  if (!etat.cand) { boite.innerHTML = '<p class="vide carte">Chargement du suivi…</p>'; return; }
+  if (!etat.cand) { boite.innerHTML = '<p class="ligne vide">Chargement du suivi…</p>'; return; }
   const iStatut = colonne("Statut");
   const compte = {};
   etat.cand.lignes.forEach((l) => { const s = l[iStatut] || "Sans statut"; compte[s] = (compte[s] || 0) + 1; });
-  $("#cand-stats").innerHTML = `<span class="stat"><b>${etat.cand.lignes.length}</b> candidatures</span>` +
-    Object.entries(compte).sort((a, b) => b[1] - a[1]).map(([s, n]) => `<span class="stat">${esc(s)} · ${n}</span>`).join("");
+  const tries = Object.entries(compte).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  $("#cand-stats").innerHTML = [[etat.cand.lignes.length, etat.cand.lignes.length > 1 ? "candidatures" : "candidature"],
+    ...tries.map(([s, n]) => [n, s.toLowerCase()])].map(([n, l]) => `<div class="chiffre"><b>${n}</b><span>${esc(l)}</span></div>`).join("");
   const filtre = norm($("#cand-recherche").value);
   const lignes = etat.cand.lignes.map((l, i) => [l, i])
     .filter(([l]) => !filtre || norm(l.join(" ")).includes(filtre))
     .sort((a, b) => cleDate(valeur(b[0], "Date de candidature")) - cleDate(valeur(a[0], "Date de candidature")) || b[1] - a[1]);
-  if (!lignes.length) { boite.innerHTML = '<p class="vide pad">Aucune candidature.</p>'; return; }
+  if (!lignes.length) { boite.innerHTML = '<p class="ligne vide">Aucune candidature ne correspond.</p>'; return; }
   boite.innerHTML = `<table><thead><tr><th>Date</th><th>Structure</th><th>Poste</th><th>Statut</th><th>Plateforme</th></tr></thead><tbody>` +
     lignes.map(([l, i]) => {
       const statut = valeur(l, "Statut");
@@ -219,7 +220,7 @@ function afficherCandidatures() {
         .map((s) => `<option${s === statut ? " selected" : ""}>${esc(s)}</option>`).join("");
       const lien = valeur(l, "Lien du poste");
       const poste = lien ? `<a href="${lienSur(lien)}" target="_blank" rel="noopener noreferrer">${esc(valeur(l, "Nom du poste"))}</a>` : esc(valeur(l, "Nom du poste"));
-      return `<tr><td>${esc(valeur(l, "Date de candidature"))}</td><td>${esc(valeur(l, "Structure"))}</td><td>${poste}</td>` +
+      return `<tr><td class="date-c">${esc(valeur(l, "Date de candidature"))}</td><td>${esc(valeur(l, "Structure"))}</td><td>${poste}</td>` +
         `<td>${iStatut >= 0 ? `<select data-ligne="${i}">${statut ? "" : "<option selected></option>"}${options}</select>` : ""}</td>` +
         `<td>${esc(valeur(l, "Plateforme"))}</td></tr>`;
     }).join("") + "</tbody></table>";
@@ -234,18 +235,19 @@ function cleDate(t) {
 // --- offres ---------------------------------------------------------------
 
 const masquees = new Set(lireLocal("holein1.masquees", []));
+const pl = (n, un, plusieurs, aucun) => (n === 0 && aucun ? aucun : `${n} ${n > 1 ? plusieurs : un}`);
 
 function carteOffre(o) {
   const postule = dejaPostulee(o);
-  const infos = [o.entreprise, o.lieu, o.contrat, o.salaire].filter(Boolean).map(esc).join(" · ");
-  const marques = (postule ? `<span class="etiquette jaune">déjà postulé le ${esc(postule)}</span>` : "") +
-    (o.nouvelle ? '<span class="etiquette">nouvelle</span>' : "") +
-    (o.secteur_public ? '<span class="etiquette">public</span>' : "");
-  return `<div class="carte offre${masquees.has(o.cle) ? " masquee" : ""}">
-    <div class="score">${esc(o.score)}</div>
-    <div><div>${marques}</div><a class="titre" href="${lienSur(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.titre)}</a>
-      <div class="infos">${infos}</div>
-      <div class="raisons">${esc((o.raisons || []).filter((r) => !r.startsWith("déjà postulé")).join(", "))} · ${esc(NOMS_SOURCES[o.source] || o.source)}</div></div>
+  const infos = [o.entreprise, o.lieu, o.contrat, o.salaire].filter(Boolean).map(esc).join(", ");
+  const marques = (postule ? `<span class="marque postule">déjà postulé le ${esc(postule)}</span>` : "") +
+    (o.secteur_public ? '<span class="marque neutre">public</span>' : "");
+  const raisons = (o.raisons || []).filter((r) => !r.startsWith("déjà postulé")).join(", ");
+  return `<div class="ligne offre${masquees.has(o.cle) ? " masquee" : ""}">
+    <div class="score${o.score < 65 ? " moyen" : ""}" title="Score de l'offre">${esc(o.score)}</div>
+    <div><div>${marques}<a class="titre" href="${lienSur(o.url)}" target="_blank" rel="noopener noreferrer">${esc(o.titre)}</a></div>
+      <div class="meta">${infos}</div>
+      <div class="raisons">${esc(raisons)}${raisons ? ", " : ""}vue sur ${esc(NOMS_SOURCES[o.source] || o.source)}</div></div>
     <div class="boutons"><button data-candidater="${esc(o.cle)}">Candidater</button>
       <button class="secondaire" data-masquer="${esc(o.cle)}">${masquees.has(o.cle) ? "Réafficher" : "Masquer"}</button></div>
   </div>`;
@@ -260,8 +262,8 @@ function afficherOffres() {
     ($("#f-masquees").checked || !masquees.has(o.cle)) &&
     (!contrat || (o.contrat || "Non précisé") === contrat) &&
     (!texte || norm(`${o.titre} ${o.entreprise} ${o.lieu}`).includes(texte)));
-  $("#offres-compte").textContent = `${liste.length} offre(s) affichée(s) sur ${etat.recap.offres.length}.`;
-  $("#offres-liste").innerHTML = liste.map(carteOffre).join("") || '<p class="vide">Aucune offre avec ces filtres.</p>';
+  $("#offres-compte").textContent = `${pl(liste.length, "offre affichée", "offres affichées")} sur ${etat.recap.offres.length}.`;
+  $("#offres-liste").innerHTML = liste.map(carteOffre).join("") || '<p class="ligne vide">Aucune offre avec ces filtres.</p>';
   afficherAccueil();
 }
 
@@ -298,19 +300,23 @@ async function demanderSiCandidature() {
 // --- mails ----------------------------------------------------------------
 
 const CATEGORIES = [["recruteur", "Recruteurs"], ["action", "À traiter"], ["a_verifier", "À vérifier"], ["info", "Pour info"]];
+const TYPES = { entretien: "entretien", refus: "refus", accuse_reception: "accusé de réception", demande: "demande",
+  relance: "relance", proposition: "proposition", test: "test", autre: "autre" };
 
 function carteMail(m) {
   const t = m.tri || {};
-  const date = m.date ? new Date(m.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
-  const marques = (t.priorite === 1 ? '<span class="etiquette alerte">urgent</span>' : "") +
-    (t.type ? `<span class="etiquette">${esc(t.type.replace("_", " "))}</span>` : "") +
-    (t.echeance ? `<span class="etiquette jaune">avant le ${esc(versFr(t.echeance))}</span>` : "") +
-    (t.suivi ? `<span class="etiquette">${esc(t.suivi)}</span>` : "") +
-    (t.a_verifier_dans_suivi ? '<span class="etiquette jaune">à vérifier dans le suivi</span>' : "");
-  return `<div class="carte mail"><div>${marques}</div>
+  const date = m.date ? new Date(m.date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "";
+  const marques = (t.priorite === 1 ? '<span class="marque urgent">urgent</span>' : "") +
+    (t.type ? `<span class="marque neutre">${esc(TYPES[t.type] || t.type)}</span>` : "") +
+    (t.echeance ? `<span class="marque postule">avant le ${esc(versFr(t.echeance))}</span>` : "") +
+    (t.suivi ? `<span class="marque neutre">${esc(t.suivi)}</span>` : "") +
+    (t.a_verifier_dans_suivi ? '<span class="marque postule">à vérifier dans le suivi</span>' : "");
+  const pastille = t.priorite === 1 ? "urgent" : t.categorie || "";
+  return `<div class="ligne mail"><span class="pastille ${esc(pastille)}"></span><div>
+    ${marques ? `<div>${marques}</div>` : ""}
     <div class="sujet">${esc(t.resume || m.sujet)}</div>
-    <div class="de">${esc(m.nom_expediteur || m.expediteur)} · ${esc(date)} · <a href="${lienSur(m.lien)}" target="_blank" rel="noopener noreferrer">ouvrir dans Gmail</a></div>
-    ${t.action ? `<div class="action">→ ${esc(t.action)}</div>` : ""}</div>`;
+    <div class="meta">${esc(m.nom_expediteur || m.expediteur)}, ${esc(date)}, <a href="${lienSur(m.lien)}" target="_blank" rel="noopener noreferrer">ouvrir dans Gmail</a></div>
+    ${t.action ? `<div class="faire">${esc(t.action)}</div>` : ""}</div></div>`;
 }
 
 function afficherMails() {
@@ -318,43 +324,56 @@ function afficherMails() {
   $("#mails").innerHTML = mails.length ? CATEGORIES.map(([cat, titre]) => {
     const liste = mails.filter((m) => (m.tri?.categorie || "a_verifier") === cat)
       .sort((a, b) => (a.tri?.priorite ?? 2) - (b.tri?.priorite ?? 2));
-    return liste.length ? `<h2>${titre} · ${liste.length}</h2>${liste.map(carteMail).join("")}` : "";
-  }).join("") : '<p class="vide">Aucun mail trié ces derniers jours.</p>';
+    return liste.length ? `<section class="bloc"><h2>${titre} <span class="nombre">${liste.length}</span></h2>
+      <div class="liste">${liste.map(carteMail).join("")}</div></section>` : "";
+  }).join("") : '<p class="vide">Aucun mail trié ces trois derniers jours.</p>';
 }
 
 // --- veille ---------------------------------------------------------------
 
-const THEMES = { attaque: "Attaque", vulnerabilite: "Vulnérabilité", fuite: "Fuite de données", menace: "Menace",
-  reglementation: "Réglementation", politique: "Politique", outil: "Outil", autre: "Divers" };
-const sources = (liens) => `<div class="sources">${(liens || []).map((l) =>
-  `<a href="${lienSur(l.lien)}" target="_blank" rel="noopener noreferrer">${esc(l.source)}</a>`).join("")}</div>`;
+const THEMES = { attaque: "attaque", vulnerabilite: "vulnérabilité", fuite: "fuite de données", menace: "menace",
+  reglementation: "réglementation", politique: "politique", outil: "outil", autre: "divers" };
+const sources = (liens) => (liens?.length ? `<div class="sources">${liens.map((l) =>
+  `<a href="${lienSur(l.lien)}" target="_blank" rel="noopener noreferrer">${esc(l.source)}</a>`).join("")}</div>` : "");
+
+// Le topo arrive en un seul bloc : on le coupe en deux ou trois paragraphes pour qu'il se lise
+function paragraphes(texte) {
+  const phrases = String(texte).match(/[^.!?…]+(?:[.!?…]+[»")]?\s*|$)/g) || [texte];
+  const n = phrases.length <= 3 ? 1 : phrases.length <= 6 ? 2 : 3, taille = Math.ceil(phrases.length / n);
+  const blocs = [];
+  for (let i = 0; i < phrases.length; i += taille) blocs.push(phrases.slice(i, i + taille).join("").trim());
+  return blocs.map((b) => `<p>${esc(b)}</p>`).join("");
+}
 
 function carteTopo(t, avecCopie = true) {
-  if (!t) return '<div class="carte"><p class="vide">Pas de topo aujourd\'hui.</p></div>';
-  return `<div class="carte topo"><div class="titre-topo">${esc(t.titre)}</div>
-    <blockquote>${esc(t.texte)}</blockquote>
-    ${t.relance ? `<p><b>Relance probable.</b> ${esc(t.relance)}</p>` : ""}
-    ${t.notions?.length ? `<div>${t.notions.map((n) => `<span class="etiquette">${esc(n)}</span>`).join("")}</div>` : ""}
-    ${sources(t.liens)}
-    ${avecCopie ? '<p><button class="secondaire" data-copier-topo>Copier le topo</button></p>' : ""}</div>`;
+  if (!t) return '<div class="topo"><p class="vide">Pas de topo aujourd\'hui : la veille n\'a pas pu le rédiger.</p></div>';
+  const coupe = (t.relance || "").indexOf("?");
+  const question = coupe >= 0 ? t.relance.slice(0, coupe + 1) : t.relance;
+  const piste = coupe >= 0 ? t.relance.slice(coupe + 1).trim() : "";
+  return `<article class="topo"><h3>${esc(t.titre)}</h3>
+    <div class="texte">${paragraphes(t.texte)}</div>
+    ${t.relance ? `<div class="relance"><p class="question">${esc(question)}</p>${piste ? `<p class="piste">${esc(piste)}</p>` : ""}</div>` : ""}
+    ${t.notions?.length ? `<p class="notions">Pour en parler, maîtriser <b>${t.notions.map(esc).join("</b>, <b>")}</b>.</p>` : ""}
+    <div class="pied-topo">${avecCopie ? '<button class="secondaire" data-copier-topo>Copier le topo</button>' : ""}${sources(t.liens)}</div></article>`;
 }
 
 function afficherVeille() {
   const v = etat.recap.veille;
-  if (!v) { $("#veille").innerHTML = '<p class="vide">Pas encore de veille.</p>'; return; }
-  const sujets = (v.sujets || []).map((s) => `<div class="sujet-veille">
-      <div>${s.importance === 1 ? '<span class="etiquette alerte">majeur</span>' : ""}<span class="etiquette">${esc(THEMES[s.theme] || "Divers")}</span></div>
-      <div class="titre">${esc(s.titre)}</div><div>${esc(s.resume)} ${esc(s.pourquoi)}</div>${sources(s.liens)}</div>`).join("");
-  const alertes = (v.alertes_certfr || []).map((a) => `<li><a href="${lienSur(a.lien)}" target="_blank" rel="noopener noreferrer">${esc(a.titre)}</a></li>`).join("");
-  const failles = (v.failles_exploitees || []).slice(0, 15).map((f) =>
-    `<li><b>${esc(f.cve)}</b> · ${esc(f.editeur)} ${esc(f.produit)} · ${esc(f.nom)}${f.rancongiciel ? ' <span class="etiquette alerte">rançongiciel</span>' : ""}</li>`).join("");
+  if (!v) { $("#veille").innerHTML = '<p class="vide">La veille n\'a pas encore tourné.</p>'; return; }
+  const sujets = (v.sujets || []).map((s) => `<div class="ligne sujet-veille">
+      <div>${s.importance === 1 ? '<span class="marque urgent">majeur</span>' : ""}<span class="marque neutre">${esc(THEMES[s.theme] || "divers")}</span></div>
+      <div class="titre">${esc(s.titre)}</div><div class="corps">${esc(s.resume)} ${esc(s.pourquoi)}</div>${sources(s.liens)}</div>`).join("");
+  const alertes = (v.alertes_certfr || []).map((a) => `<div class="ligne"><a href="${lienSur(a.lien)}" target="_blank" rel="noopener noreferrer">${esc(a.titre)}</a></div>`).join("");
+  const failles = (v.failles_exploitees || []).slice(0, 15).map((f) => `<div class="ligne"><span class="cve">${esc(f.cve)}</span>, ${esc(f.editeur)} ${esc(f.produit)}
+      <div class="meta">${esc(f.nom)}${f.rancongiciel ? ", utilisée par des rançongiciels" : ""}</div></div>`).join("");
   const anciens = (etat.recap.topos || []).slice(0, -1).reverse().map((t) =>
-    `<details class="carte espace"><summary>${esc(dateLongue(t.jour))} · ${esc(t.titre)}</summary>${carteTopo(t, false)}</details>`).join("");
-  $("#veille").innerHTML = `<div class="grille"><div><h2>Topo d'entretien</h2>${carteTopo(v.topo)}
-      ${alertes ? `<h2>Alertes du CERT-FR</h2><div class="carte"><ul>${alertes}</ul></div>` : ""}
-      ${failles ? `<h2>Failles exploitées, catalogue CISA</h2><div class="carte"><ul>${failles}</ul></div>` : ""}</div>
-    <div><h2>À retenir</h2><div class="carte">${sujets || '<p class="vide">Rien de marquant.</p>'}</div></div></div>
-    ${anciens ? `<h2>Topos précédents</h2>${anciens}` : ""}`;
+    `<details class="ancien"><summary>${esc(dateLongue(t.jour))}, ${esc(t.titre)}</summary>${carteTopo(t, false)}</details>`).join("");
+  $("#veille").innerHTML = `<div class="veille">
+    <div><section class="bloc"><h2>Le topo d'entretien</h2>${carteTopo(v.topo)}</section>
+      <section class="bloc"><h2>À retenir <span class="nombre">${(v.sujets || []).length}</span></h2><div class="liste">${sujets || '<p class="ligne vide">Rien de marquant.</p>'}</div></section></div>
+    <div>${alertes ? `<section class="bloc"><h2>Alertes du CERT-FR</h2><div class="liste">${alertes}</div></section>` : ""}
+      ${failles ? `<section class="bloc"><h2>Failles exploitées</h2><p class="petit">Ajoutées au catalogue de la CISA, à corriger en priorité.</p><div class="liste">${failles}</div></section>` : ""}
+      ${anciens ? `<section class="bloc"><h2>Topos précédents</h2>${anciens}</section>` : ""}</div></div>`;
 }
 
 // --- notes et to-do --------------------------------------------------------------
@@ -378,20 +397,20 @@ const nouvelId = () => Date.now().toString(36) + Math.random().toString(36).slic
 
 function ligneTodo(t) {
   const depassee = t.echeance && !t.fait && t.echeance < aujourdhui();
-  return `<li class="${t.fait ? "fait" : ""}"><input type="checkbox" data-todo="${esc(t.id)}"${t.fait ? " checked" : ""}>
+  return `<li class="ligne${t.fait ? " fait" : ""}"><input type="checkbox" data-todo="${esc(t.id)}"${t.fait ? " checked" : ""} aria-label="Fait">
     <span>${esc(t.texte)}</span>${t.echeance ? `<span class="echeance${depassee ? " depassee" : ""}">${esc(versFr(t.echeance))}</span>` : ""}
-    <button class="lien" data-suppr-todo="${esc(t.id)}" title="Supprimer">×</button></li>`;
+    <button class="lien suppr" data-suppr-todo="${esc(t.id)}" aria-label="Supprimer la tâche">×</button></li>`;
 }
 
 function afficherNotes() {
   if (etat.todo) {
     const l = [...etat.todo.liste].sort((a, b) => a.fait - b.fait || (a.echeance || "9").localeCompare(b.echeance || "9"));
-    $("#todo-liste").innerHTML = l.map(ligneTodo).join("") || '<li class="vide">Rien à faire. Profites-en.</li>';
+    $("#todo-liste").innerHTML = l.map(ligneTodo).join("") || '<li class="ligne vide">Rien à faire pour l\'instant.</li>';
   }
   if (etat.notes) {
-    $("#notes-liste").innerHTML = [...etat.notes.liste].reverse().map((n) => `<div class="carte note">${esc(n.texte)}
+    $("#notes-liste").innerHTML = [...etat.notes.liste].reverse().map((n) => `<div class="ligne note">${esc(n.texte)}
       <div class="pied"><span>${esc(new Date(n.date).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }))}</span>
-      <button class="lien" data-suppr-note="${esc(n.id)}">Supprimer</button></div></div>`).join("") || '<p class="vide">Pas encore de note.</p>';
+      <button class="lien" data-suppr-note="${esc(n.id)}">Supprimer</button></div></div>`).join("") || '<p class="ligne vide">Pas encore de note.</p>';
   }
 }
 
@@ -401,16 +420,25 @@ function afficherAccueil() {
   const r = etat.recap;
   if (!r) return;
   const urgents = r.mails.filter((m) => ["recruteur", "action"].includes(m.tri?.categorie))
-    .sort((a, b) => (a.tri?.priorite ?? 2) - (b.tri?.priorite ?? 2)).slice(0, 6);
-  const offres = r.offres.filter((o) => o.nouvelle && !dejaPostulee(o) && !masquees.has(o.cle)).slice(0, 6);
-  const taches = etat.todo ? etat.todo.liste.filter((t) => !t.fait).slice(0, 8) : null;
-  $("#accueil").innerHTML = `<div class="grille">
-    <div><h2>Topo du jour</h2>${carteTopo(r.veille?.topo)}
-      <h2>To-do</h2><div class="carte"><ul class="todo sans-marge">${taches === null ? '<li class="vide">Chargement…</li>'
-        : taches.map(ligneTodo).join("") || '<li class="vide">Rien à faire.</li>'}</ul></div></div>
-    <div><h2>Mails à traiter · ${urgents.length}</h2>${urgents.map(carteMail).join("") || '<p class="vide">Rien d\'urgent.</p>'}
-      <h2>Meilleures nouvelles offres</h2><div class="liste">${offres.map(carteOffre).join("") || '<p class="vide">Pas de nouvelle offre.</p>'}</div>
-      <p><button class="lien" data-aller="offres">Voir toutes les offres</button></p></div></div>`;
+    .sort((a, b) => (a.tri?.priorite ?? 2) - (b.tri?.priorite ?? 2));
+  const nouvelles = r.offres.filter((o) => o.nouvelle && !dejaPostulee(o) && !masquees.has(o.cle));
+  const taches = etat.todo ? etat.todo.liste.filter((t) => !t.fait) : null;
+
+  const morceaux = [`<b>${pl(urgents.length, "mail", "mails", "aucun mail")}</b> à traiter`,
+    `<b>${pl(nouvelles.length, "nouvelle offre", "nouvelles offres", "aucune nouvelle offre")}</b>`];
+  if (taches) morceaux.push(`<b>${pl(taches.length, "tâche", "tâches", "aucune tâche")}</b> en cours`);
+  const ancien = r.jour && r.jour !== aujourdhui() ? ` Récap préparé ${esc(dateLongue(r.jour))}.` : "";
+  $("#resume").innerHTML = `Ce matin, ${morceaux.slice(0, -1).join(", ")} et ${morceaux.at(-1)}.${ancien}`;
+
+  $("#accueil").innerHTML = `<div class="accueil">
+    <section><h2>Le topo du jour</h2>${carteTopo(r.veille?.topo)}</section>
+    <div><section class="bloc"><h2>À traiter <span class="nombre">${urgents.length}</span></h2>
+        <div class="liste">${urgents.slice(0, 6).map(carteMail).join("") || '<p class="ligne vide">Rien d\'urgent dans la boîte.</p>'}</div></section>
+      <section class="bloc"><h2>À faire</h2><ul class="todo liste">${taches === null ? '<li class="ligne vide">Chargement…</li>'
+        : taches.slice(0, 8).map(ligneTodo).join("") || '<li class="ligne vide">Rien à faire pour l\'instant.</li>'}</ul></section></div>
+    <section class="large bloc"><h2>Les meilleures offres du jour</h2>
+      <div class="liste">${nouvelles.slice(0, 6).map(carteOffre).join("") || '<p class="ligne vide">Pas de nouvelle offre ce matin.</p>'}</div>
+      ${nouvelles.length > 6 ? `<p><button class="lien" data-aller="offres">Voir les ${nouvelles.length} nouvelles offres</button></p>` : ""}</section></div>`;
 }
 
 // --- démarrage et événements --------------------------------------------------------
@@ -418,6 +446,7 @@ function afficherAccueil() {
 function changerOnglet(nom) {
   document.querySelectorAll(".onglet").forEach((s) => s.classList.toggle("actif", s.id === nom));
   document.querySelectorAll("#onglets button").forEach((b) => b.classList.toggle("actif", b.dataset.onglet === nom));
+  $(".ciel").classList.toggle("compact", nom !== "accueil");
   history.replaceState(null, "", `#${nom}`);
   window.scrollTo(0, 0);
 }
@@ -509,7 +538,9 @@ async function demarrer() {
     $("#accueil").innerHTML = '<p class="vide">Le récap du jour est introuvable.</p>';
     return;
   }
-  $("#jour").textContent = etat.recap.jour ? `Récap du ${dateLongue(etat.recap.jour)}` : "";
+  const jour = dateLongue(etat.recap.jour || aujourdhui());
+  $("#date").textContent = jour.charAt(0).toUpperCase() + jour.slice(1);
+  $("#bonjour").textContent = `${new Date().getHours() >= 18 ? "Bonsoir" : "Bonjour"} Simon`;
   const contrats = [...new Set(etat.recap.offres.map((o) => o.contrat || "Non précisé"))].sort();
   $("#f-contrat").innerHTML += contrats.map((c) => `<option>${esc(c)}</option>`).join("");
   afficherMails();
