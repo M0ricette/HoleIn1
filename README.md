@@ -18,11 +18,11 @@ Sept sources sont interrogées avec les requêtes de [`profil.yaml`](profil.yaml
 
 La collecte se fait en deux temps pour rester légère avec les sites. Un premier tri sur l'intitulé écarte ce qui ne parle ni de cyber, ni de GRC, ni de protection des données, ni d'IT, puis la fiche complète n'est téléchargée que pour les offres restantes. Chaque offre reçoit ensuite un score local, sans appel à une IA, avec la liste des raisons qui l'expliquent : thème du poste, niveau demandé, type de contrat, lieu, secteur public. Les postes seniors ou demandant cinq ans d'expérience et plus sont plafonnés sous le seuil.
 
-Les offres déjà vues sont mémorisées en SQLite pour que le récap ne remonte que les nouveautés, et celles qui figurent déjà dans mon Google Sheet de suivi des candidatures sont signalées pour ne pas postuler deux fois.
+Les offres déjà vues sont mémorisées en SQLite pour que le récap ne remonte que les nouveautés, et celles qui figurent déjà dans mon suivi des candidatures sont signalées pour ne pas postuler deux fois.
 
 ## Tri des mails
 
-Gmail est lu par IMAP en lecture seule, depuis le passage de la veille : aucun mail n'est marqué comme lu, déplacé ni supprimé. Les alertes LinkedIn et Indeed sont transformées en offres et passent par le même score que les autres sources. Le reste est classé par Claude en réponses de recruteurs, actions à faire et simple information, avec pour chacun un résumé, l'action à mener et une échéance s'il y en a une. Une réponse de recruteur est reliée à la ligne correspondante du Google Sheet, et un refus pas encore noté y est signalé.
+Gmail est lu par IMAP en lecture seule, depuis le passage de la veille : aucun mail n'est marqué comme lu, déplacé ni supprimé. Les alertes LinkedIn et Indeed sont transformées en offres et passent par le même score que les autres sources. Le reste est classé par Claude en réponses de recruteurs, actions à faire et simple information, avec pour chacun un résumé, l'action à mener et une échéance s'il y en a une. Une réponse de recruteur est reliée à la candidature correspondante, et le suivi est mis à jour tout seul quand il n'y a aucun doute : refus, entretien, ou accusé de réception d'une candidature pas encore notée. Ce suivi est un simple fichier CSV qui s'ouvre dans Excel.
 
 Le contenu des mails est traité comme une donnée non fiable : il est passé au modèle entre balises dont il ne peut pas sortir, le modèle n'a aucun outil et sa réponse est validée champ par champ avant d'être gardée. Un mail piégé peut au pire être mal rangé.
 

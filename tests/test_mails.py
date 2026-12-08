@@ -118,27 +118,43 @@ def test_classement_sans_cle():
     assert m.tri["categorie"] == "a_verifier" and m.tri["resume"] == "Votre candidature"
 
 
-# --- Google Sheet --------------------------------------------------------
+# --- suivi des candidatures ----------------------------------------------
 
-# Candidatures fictives : aucune donnée réelle du Sheet dans ce repo public
-LIGNES = [
-    ["Statut", "Date de candidature", "Structure", "Nom du poste", "Lien du poste"],
-    ["Envoyée", "02/03/2099", "Ministère de l'Exemple", "Chargé de mission cybersécurité, référent infrastructure (réf. 2099-1234567)"],
-    ["Refusée", "03/03/2099", "Initech", "Stage Ingénieur Gouvernance Cybersécurité IT - OT H/F", "https://www.hellowork.com/fr-fr/emplois/11111111.html"],
-    ["Envoyée", "04/03/2099", "Globex (Globex Corporation)", "Stage - Assistant Chef de projet Cybersécurité, Gouvernance & IA Europe (GX001)"],
-    ["Refusée", "05/03/2099", "Umbrella", "Consultant Cybersécurité CTH (U0000001)"],
-    ["Envoyée", "06/03/2099", "Région Exemple", "candidature spontanée"],
-    ["Envoyée", "07/03/2099", "Hooli", "Ingénieur Cybersécurité Junior SOC / DFIR"],
-]
+# Candidatures fictives : aucune donnée réelle dans ce repo public. Export CSV de Google Sheets,
+# séparé par des virgules, avec l'ancien nom de colonne « Contacter via Linkedin ».
+CSV_SHEET = """Statut,Date de candidature,Structure,Nom du poste,Lien du poste,CV,Lettre de motivation,Contacter via Linkedin,Recruteur,Date de relance,Date entretien
+Envoyée,02/03/2099,Ministère de l'Exemple,"Chargé de mission cybersécurité, référent infrastructure (réf. 2099-1234567)",,,,Email,,,
+Refusée,03/03/2099,Initech,Stage Ingénieur Gouvernance Cybersécurité IT - OT H/F,https://www.hellowork.com/fr-fr/emplois/11111111.html,,,HelloWork,,,
+Envoyée,04/03/2099,Globex (Globex Corporation),"Stage - Assistant Chef de projet Cybersécurité, Gouvernance & IA Europe (GX001)",,,LM Globex,LinkedIn,,,
+Refusée,05/03/2099,Umbrella,Consultant Cybersécurité CTH (U0000001),,,,Workday,,,
+Envoyée,06/03/2099,Région Exemple,candidature spontanée,,,,,,,
+Envoyée,07/03/2099,Hooli,Ingénieur Cybersécurité Junior SOC / DFIR,,,,Welcomekit,Jean Dupont,,
+Envoyée,08/03/2099,Vandelay,Consultant GRC junior,,,,LinkedIn,,,
+Envoyée,09/03/2099,Vandelay,Auditeur IT débutant,,,,LinkedIn,,,
+"""
 
 
 @pytest.fixture
 def suivi():
-    return candidatures.Suivi(candidatures.depuis_lignes(LIGNES, "Recherche 2026"))
+    return candidatures.depuis_texte(CSV_SHEET)
 
 
-def test_sheet_offres_deja_postulees(suivi):
-    assert len(suivi.candidatures) == 6
+def test_suivi_lu_depuis_export_csv(suivi):
+    assert len(suivi.candidatures) == 8
+    assert "Plateforme" in suivi.entetes and suivi.candidatures[5].autres["Recruteur"] == "Jean Dupont"
+
+
+def test_suivi_aller_retour_excel(suivi, tmp_path):
+    suivi.enregistrer(tmp_path / "candidatures.csv")
+    brut = (tmp_path / "candidatures.csv").read_bytes()
+    assert brut.startswith(b"\xef\xbb\xbf") and b";" in brut.splitlines()[0]  # BOM et point-virgule pour Excel
+    relu = candidatures.charger(tmp_path)
+    assert [c.poste for c in relu.candidatures] == [c.poste for c in suivi.candidatures]
+    assert relu.candidatures[2].autres["Lettre de motivation"] == "LM Globex"
+    assert candidatures.charger(tmp_path / "absent") is None
+
+
+def test_offres_deja_postulees(suivi):
     assert suivi.pour_offre("Stage Ingénieur Gouvernance Cybersécurité It/ot", "Initech").date == "03/03/2099"
     assert suivi.pour_offre("Stage - Assistant Chef de Projet Cybersécurité Gouvernance & Intelligence Artificielle Europe",
                             "Globex Corporation").structure.startswith("Globex")
@@ -160,15 +176,42 @@ def test_offre_marquee_deja_postule(suivi):
     assert "⚠️ déjà postulé le 03/03/2099" in md
 
 
-def test_mail_recruteur_relie_au_sheet(suivi):
-    m = mail(tri={"categorie": "recruteur", "type": "refus", "entreprise": "Hooli", "poste": "Ingénieur SOC junior",
-                  "action": None})
-    relier_candidatures(m, suivi)
+def test_refus_met_le_suivi_a_jour(suivi):
+    m = mail(tri={"categorie": "recruteur", "type": "refus", "entreprise": "Hooli", "poste": "Ingénieur SOC junior"})
+    assert relier_candidatures(m, suivi) is True
+    assert suivi.candidatures[5].statut == "Refusée" and "Refusée" in m.tri["suivi"]
     assert m.tri["candidatures"][0]["poste"].startswith("Ingénieur Cybersécurité Junior SOC")
-    assert "Refusée dans le Sheet" in m.tri["action"]
-    inconnu = mail(tri={"categorie": "recruteur", "type": "entretien", "entreprise": "Inconnue SA"})
-    relier_candidatures(inconnu, suivi)
-    assert inconnu.tri["candidatures"] == [] and inconnu.tri["sheet_absente"]
+
+
+def test_entretien_et_echeance(suivi):
+    m = mail(tri={"categorie": "recruteur", "type": "entretien", "entreprise": "Globex", "poste": None,
+                  "echeance": "2099-04-02"})
+    assert relier_candidatures(m, suivi) is True
+    c = suivi.candidatures[2]
+    assert c.statut == "Entretien" and c.autres["Date entretien"] == "02/04/2099"
+
+
+def test_ambiguite_ne_touche_a_rien(suivi):
+    # Deux candidatures en cours chez Vandelay, réponse sans intitulé : rien n'est modifié
+    m = mail(tri={"categorie": "recruteur", "type": "refus", "entreprise": "Vandelay", "poste": None})
+    assert relier_candidatures(m, suivi) is False
+    assert [c.statut for c in suivi.candidatures[6:]] == ["Envoyée", "Envoyée"] and m.tri["a_verifier_dans_suivi"]
+    # Avec l'intitulé, la bonne ligne est identifiée sans doute
+    m2 = mail(tri={"categorie": "recruteur", "type": "refus", "entreprise": "Vandelay", "poste": "Auditeur IT junior"})
+    assert relier_candidatures(m2, suivi) is True and suivi.candidatures[7].statut == "Refusée"
+    assert suivi.candidatures[6].statut == "Envoyée"
+
+
+def test_accuse_de_reception_ajoute_une_candidature(suivi):
+    m = mail(date="2099-05-06T10:00:00+00:00",
+             tri={"categorie": "recruteur", "type": "accuse_reception", "entreprise": "Nouvelle Boîte", "poste": "Analyste SOC"})
+    assert relier_candidatures(m, suivi) is True
+    c = suivi.candidatures[-1]
+    assert (c.structure, c.poste, c.statut, c.date) == ("Nouvelle Boîte", "Analyste SOC", "Envoyée", "06/05/2099")
+    assert c.autres["Plateforme"] == "ajout auto depuis un mail"
+    # Le même accusé de réception relu le lendemain ne crée pas de doublon
+    assert relier_candidatures(mail(tri=dict(m.tri)), suivi) is False
+    assert len(suivi.candidatures) == 9
 
 
 def test_resume_public_sans_details():
@@ -211,7 +254,7 @@ def test_tri_des_mails_de_bout_en_bout(tmp_path, monkeypatch):
     monkeypatch.setenv("GMAIL_APP_PASSWORD", "x")
     monkeypatch.setattr(m, "BoiteGmail", FausseBoite)
     monkeypatch.setattr(m, "classer", faux_classer)
-    monkeypatch.setattr(m.candidatures, "charger", lambda: None)
+    monkeypatch.setattr(m.candidatures, "charger", lambda *a: None)
     assert m.main(["--sortie", str(tmp_path)]) == 0
 
     dossier = tmp_path / "mails"
@@ -234,3 +277,38 @@ def test_mails_non_configures(tmp_path, monkeypatch):
     monkeypatch.delenv("GMAIL_USER", raising=False)
     assert m.main(["--sortie", str(tmp_path)]) == 0
     assert not (tmp_path / "mails").exists()
+
+
+def test_tri_des_mails_enregistre_le_suivi(tmp_path, monkeypatch):
+    from holein1.mails import __main__ as m
+    (tmp_path / "candidatures.csv").write_text(CSV_SHEET, encoding="utf-8")
+    refus = mail(message_id="<refus@x>", sujet="Votre candidature chez Hooli")
+
+    class Boite:
+        def __init__(self, *a):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def chercher(self, requete):
+            return [requete]
+
+        def lire(self, uids):
+            return [] if "jobalerts" in uids[0] and not uids[0].count("-from") else [refus]
+
+    def classer(mails):
+        for x in mails:
+            x.tri = {"categorie": "recruteur", "type": "refus", "entreprise": "Hooli", "poste": None, "priorite": 2}
+
+    monkeypatch.setenv("GMAIL_USER", "simon@example.com")
+    monkeypatch.setenv("GMAIL_APP_PASSWORD", "x")
+    monkeypatch.setattr(m, "BoiteGmail", Boite)
+    monkeypatch.setattr(m, "classer", classer)
+    assert m.main(["--sortie", str(tmp_path)]) == 0
+    suivi = candidatures.charger(tmp_path)
+    assert suivi.candidatures[5].statut == "Refusée"
+    assert (tmp_path / "candidatures.csv").read_bytes().startswith(b"\xef\xbb\xbf")

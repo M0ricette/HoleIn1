@@ -27,19 +27,17 @@ L'accès se fait par IMAP avec un mot de passe d'application, révocable à tout
 
 Secret `ANTHROPIC_API_KEY`, créé sur https://console.anthropic.com. Le modèle par défaut est Claude Haiku. Pour en changer, ajouter une *variable* (pas un secret) `LLM_MODEL`.
 
-## 4. Google Sheet des candidatures
+## 4. Suivi des candidatures
 
-Le Sheet est lu par un compte de service Google, en lecture seule.
+Les candidatures sont suivies dans `candidatures.csv`, à la racine du repo `HoleIn1-donnees`. Le tri des mails le tient à jour quand une réponse ne laisse aucun doute : refus, invitation à un entretien, accusé de réception d'une candidature pas encore notée. La recherche d'offres s'en sert pour signaler les offres déjà postulées. Le fichier s'ouvre directement dans Excel.
 
-1. Sur https://console.cloud.google.com, créer un projet `holein1`.
-2. **APIs et services › Bibliothèque** : activer *Google Sheets API*.
-3. **IAM et administration › Comptes de service › Créer** : nom `holein1`, aucun rôle à ajouter.
-4. Sur le compte créé : **Clés › Ajouter une clé › JSON**. Un fichier se télécharge.
-5. Copier tout le contenu de ce fichier dans le secret `GOOGLE_SA_JSON`, puis supprimer le fichier de l'ordinateur.
-6. Ouvrir le Sheet, **Partager** avec l'adresse du compte de service (`holein1@….iam.gserviceaccount.com`), en *Lecteur*.
-7. Secret `CANDIDATURES_SHEET_ID` : l'identifiant du Sheet, la longue chaîne entre `/d/` et `/edit` dans son adresse.
+Pour l'amorcer avec un suivi existant tenu dans Google Sheets :
 
-Le Sheet doit avoir une ligne d'en-tête avec au moins la colonne *Structure*. Les colonnes *Nom du poste*, *Lien du poste*, *Date de candidature* et *Statut* sont utilisées quand elles existent, dans tous les onglets.
+1. Dans le Sheet, ouvrir l'onglet à reprendre, puis **Fichier › Télécharger › Valeurs séparées par des virgules (.csv)**.
+2. Renommer le fichier téléchargé en `candidatures.csv`.
+3. Dans `HoleIn1-donnees`, **Add file › Upload files**, déposer le fichier et valider.
+
+Seule la colonne *Structure* est obligatoire. *Statut*, *Date de candidature*, *Nom du poste* et *Lien du poste* sont utilisées quand elles existent ; les autres colonnes sont conservées telles quelles.
 
 ## 5. France Travail, facultatif
 
