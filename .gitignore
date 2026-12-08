@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.env
+# Données produites localement : en ligne, elles vivent sur la branche « donnees »
+donnees/
