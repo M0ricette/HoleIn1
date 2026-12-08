@@ -20,9 +20,10 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from holein1 import candidatures
 from holein1.offres.http import nouvelle_session, pause
 from holein1.offres.modele import Offre
-from holein1.offres.rapport import rapport_markdown
+from holein1.offres.rapport import rapport_markdown, resume_public
 from holein1.offres.scoring import charger_profil, pertinente_sur_titre, scorer, RACINE
 from holein1.offres.sources import toutes_les_sources
 from holein1.offres.stockage import Stockage
@@ -46,7 +47,14 @@ def contrat_normalise(contrat: str | None) -> str | None:
     return CONTRATS[cle] if cle in CONTRATS else contrat
 
 
-def collecter(sources, profil, session, max_details: int) -> tuple[list[Offre], dict]:
+def marquer_deja_postule(o: Offre, suivi) -> None:
+    c = suivi.pour_offre(o.titre, o.entreprise, o.url, o.source_id) if suivi else None
+    if c:
+        o.deja_postule = c.date or "date inconnue"
+        o.raisons.append(f"déjà postulé le {o.deja_postule}" + (f", {c.statut.lower()}" if c.statut else ""))
+
+
+def collecter(sources, profil, session, max_details: int, suivi=None) -> tuple[list[Offre], dict]:
     bilan = {}
     retenues: dict[str, Offre] = {}
     for src in sources:
@@ -82,6 +90,7 @@ def collecter(sources, profil, session, max_details: int) -> tuple[list[Offre], 
                 details += 1
                 pause()
             scorer(o, profil)
+            marquer_deja_postule(o, suivi)
             if o.score >= profil.seuil:
                 ancienne = retenues.get(o.cle)
                 if not ancienne or o.score > ancienne.score:
@@ -107,7 +116,15 @@ def main(argv=None) -> int:
         voulues = set(args.sources.split(","))
         sources = [s for s in sources if s.nom in voulues]
 
-    offres, bilan = collecter(sources, profil, nouvelle_session(), args.max_details)
+    try:
+        suivi = candidatures.charger()
+    except Exception as e:  # le Sheet est un bonus : la recherche continue sans lui
+        log.warning("Google Sheet des candidatures illisible : %s", e.__class__.__name__)
+        suivi = None
+    if suivi:
+        log.info("%d candidatures lues dans le Google Sheet", len(suivi.candidatures))
+
+    offres, bilan = collecter(sources, profil, nouvelle_session(), args.max_details, suivi)
 
     jour = datetime.now(ZoneInfo("Europe/Paris")).date().isoformat()
     sortie = Path(args.sortie)
@@ -132,8 +149,9 @@ def main(argv=None) -> int:
     (sortie / "offres" / f"{jour}.md").write_text(md, encoding="utf-8")
     (sortie / "offres" / "dernier.md").write_text(md, encoding="utf-8")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
+        # Le repo de code est public : le résumé d'exécution ne montre que des chiffres
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-            f.write(md)
+            f.write(resume_public(donnees))
     log.info("%d offres retenues dont %d nouvelles", len(offres), len(nouvelles))
     toutes_en_panne = bilan and all(b["vues"] == 0 and b["erreurs"] for b in bilan.values())
     return 1 if toutes_en_panne else 0

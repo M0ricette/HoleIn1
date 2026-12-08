@@ -32,5 +32,7 @@ def toutes_les_sources() -> list[Source]:
     from holein1.offres.sources.hellowork import HelloWork
     from holein1.offres.sources.francetravail import FranceTravail
     from holein1.offres.sources.talent import Talent
+    from holein1.offres.sources.alertes_mail import AlertesMail
 
-    return [WTTJ(), Apec(), ChoisirLeServicePublic(), EmploiTerritorial(), HelloWork(), FranceTravail(), Talent()]
+    return [AlertesMail(), WTTJ(), Apec(), ChoisirLeServicePublic(), EmploiTerritorial(), HelloWork(),
+            FranceTravail(), Talent()]
