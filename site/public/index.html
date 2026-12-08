@@ -9,12 +9,18 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <header class="entete">
-    <div class="marque">
+  <header class="ciel">
+    <div class="ciel-haut">
       <span class="logo">HoleIn1</span>
-      <span class="jour" id="jour"></span>
+      <a class="sortie" href="/deconnexion">Se déconnecter</a>
     </div>
-    <nav id="onglets">
+    <div class="salut">
+      <p class="bonjour" id="bonjour">Bonjour Simon</p>
+      <h1 class="date" id="date">&nbsp;</h1>
+      <p class="resume" id="resume"></p>
+    </div>
+    <div class="soleil" aria-hidden="true"></div>
+    <nav id="onglets" aria-label="Rubriques">
       <button data-onglet="accueil" class="actif">Aujourd'hui</button>
       <button data-onglet="offres">Offres</button>
       <button data-onglet="mails">Mails</button>
@@ -22,7 +28,6 @@
       <button data-onglet="candidatures">Candidatures</button>
       <button data-onglet="notes">Notes</button>
     </nav>
-    <a class="sortie" href="/deconnexion">Se déconnecter</a>
   </header>
 
   <main>
@@ -42,7 +47,7 @@
     <section id="veille" class="onglet"></section>
     <section id="candidatures" class="onglet">
       <div class="barre">
-        <div id="cand-stats" class="stats"></div>
+        <div id="cand-stats" class="chiffres"></div>
         <div class="actions">
           <button id="cand-csv" class="secondaire">Télécharger en CSV</button>
           <button id="cand-xlsx" class="secondaire">Télécharger en Excel</button>
@@ -63,15 +68,15 @@
       <div id="cand-table" class="table-boite"></div>
     </section>
     <section id="notes" class="onglet">
-      <div class="deux-colonnes">
+      <div class="notes">
         <div>
-          <h2>To-do</h2>
+          <h2>À faire</h2>
           <form id="todo-form" class="ligne-form">
             <input name="texte" placeholder="Nouvelle tâche" required>
             <input name="echeance" type="date" title="Échéance">
             <button>Ajouter</button>
           </form>
-          <ul id="todo-liste" class="todo"></ul>
+          <ul id="todo-liste" class="todo liste"></ul>
         </div>
         <div>
           <h2>Notes</h2>
@@ -79,7 +84,7 @@
             <textarea name="texte" rows="4" placeholder="Une idée, un retour d'entretien, une piste…" required></textarea>
             <button>Enregistrer la note</button>
           </form>
-          <div id="notes-liste"></div>
+          <div id="notes-liste" class="liste"></div>
         </div>
       </div>
     </section>

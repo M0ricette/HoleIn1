@@ -7,3 +7,4 @@ venv/
 # Données produites localement : en ligne, elles vivent sur la branche « donnees »
 donnees/
 site/public/data/
+site/public/fonts/

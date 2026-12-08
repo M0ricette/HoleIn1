@@ -12,6 +12,14 @@ fi
 
 python -m holein1.site --donnees donnees --sortie site/public/data
 
+# Polices sous licence libre (OFL), prises sur npm à chaque publication plutôt que stockées dans le repo
+polices=$(mktemp -d)
+npm install --silent --no-save --prefix "$polices" @fontsource-variable/bricolage-grotesque@5.3.1 @fontsource-variable/literata@5.3.1
+mkdir -p site/public/fonts
+cp "$polices/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2" site/public/fonts/bricolage.woff2
+cp "$polices/node_modules/@fontsource-variable/literata/files/literata-latin-standard-normal.woff2" site/public/fonts/literata.woff2
+cp "$polices/node_modules/@fontsource-variable/literata/files/literata-latin-standard-italic.woff2" site/public/fonts/literata-italique.woff2
+
 cd site
 # Le projet est créé au premier passage ; ensuite la commande échoue sans conséquence
 $WRANGLER pages project create "$PROJET" --production-branch main >/dev/null 2>&1 || true
