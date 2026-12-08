@@ -1,0 +1,45 @@
+name: Publier le site
+
+# Le site est republié après chaque récap du matin, et quand son code change.
+on:
+  workflow_run:
+    workflows: ["Récap du matin"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ["site/**", "holein1/site/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: true
+
+jobs:
+  publier:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/HoleIn1-donnees
+          token: ${{ secrets.DONNEES_TOKEN }}
+          path: donnees
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Publier
+        if: env.SITE == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          DONNEES_TOKEN: ${{ secrets.DONNEES_TOKEN }}
+          DONNEES_REPO: ${{ github.repository_owner }}/HoleIn1-donnees
+        run: bash site/publier.sh
