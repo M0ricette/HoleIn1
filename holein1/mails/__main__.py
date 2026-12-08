@@ -4,12 +4,13 @@
 
 Lit Gmail en lecture seule depuis le dernier passage, extrait les offres des alertes LinkedIn et
 Indeed pour la recherche d'offres, fait classer le reste par Claude et relie les réponses de
-recruteurs aux lignes du Google Sheet de candidatures.
+recruteurs au suivi des candidatures, qu'il tient à jour quand la réponse ne laisse aucun doute.
 
 Sorties, dans le repo de données privé :
     mails/AAAA-MM-JJ.json   mails triés du jour, sans les pubs
     mails/alertes.json      offres tirées des alertes, lues ensuite par `python -m holein1.offres`
     mails/etat.json         date du dernier passage et empreintes des mails déjà traités
+    candidatures.csv        suivi des candidatures, mis à jour (refus, entretien, accusé de réception)
 """
 from __future__ import annotations
 
@@ -40,20 +41,46 @@ def lire_etat(chemin: Path) -> dict:
     return {"dernier_passage": None, "deja_vus": []}
 
 
-def relier_candidatures(m: Mail, suivi) -> None:
-    """Pour un mail de recruteur, retrouve les candidatures envoyées à la même entreprise."""
-    entreprise = m.tri.get("entreprise")
+def _date_fr(iso: str | None) -> str:
+    try:
+        return datetime.fromisoformat(iso).strftime("%d/%m/%Y") if iso else ""
+    except ValueError:
+        return ""
+
+
+def relier_candidatures(m: Mail, suivi) -> bool:
+    """Relie un mail de recruteur aux candidatures de la même entreprise, et tient le suivi à jour
+    quand la candidature concernée ne fait aucun doute. Renvoie True si le suivi a changé."""
+    entreprise, typ, poste = m.tri.get("entreprise"), m.tri.get("type"), m.tri.get("poste")
     if not suivi or m.tri.get("categorie") != "recruteur" or not entreprise:
-        return
+        return False
     trouvees = suivi.pour_entreprise(entreprise)
-    if m.tri.get("poste") and len(trouvees) > 1:
-        trouvees.sort(key=lambda c: -candidatures.proximite_titres(c.poste, m.tri["poste"]))
+    if poste and len(trouvees) > 1:
+        trouvees.sort(key=lambda c: -candidatures.proximite_titres(c.poste, poste))
     m.tri["candidatures"] = [{"structure": c.structure, "poste": c.poste, "date": c.date, "statut": c.statut}
                              for c in trouvees[:3]]
-    if trouvees and m.tri.get("type") == "refus" and "refus" not in normaliser(trouvees[0].statut):
-        m.tri["action"] = m.tri.get("action") or f"Passer « {trouvees[0].poste} » en Refusée dans le Sheet"
-    if not trouvees and m.tri.get("type") in ("entretien", "accuse_reception", "refus", "test"):
-        m.tri["sheet_absente"] = True  # réponse à une candidature qui n'est pas dans le Sheet
+    c = suivi.concernee(entreprise, poste)
+    if c and typ == "refus" and "refus" not in normaliser(c.statut):
+        c.statut = "Refusée"
+        m.tri["suivi"] = f"« {c.poste} » passée en Refusée"
+        return True
+    if c and typ == "entretien" and normaliser(c.statut) not in ("entretien", "refusee"):
+        c.statut = "Entretien"
+        if m.tri.get("echeance"):
+            c.autres["Date entretien"] = _date_fr(m.tri["echeance"])
+        m.tri["suivi"] = f"« {c.poste} » passée en Entretien"
+        return True
+    # Sans intitulé, impossible de distinguer une nouvelle candidature d'une déjà notée
+    deja = any(candidatures.proximite_titres(x.poste, poste) >= 0.3 for x in trouvees) if poste else bool(trouvees)
+    if typ == "accuse_reception" and not c and not deja:
+        nouvelle = candidatures.Candidature(structure=entreprise, poste=poste or "Poste non précisé", statut="Envoyée",
+                                            date=_date_fr(m.date), autres={"Plateforme": "ajout auto depuis un mail"})
+        suivi.ajouter(nouvelle)
+        m.tri["suivi"] = "candidature ajoutée au suivi"
+        return True
+    if typ in ("entretien", "refus", "test") and not c:
+        m.tri["a_verifier_dans_suivi"] = True  # la candidature concernée n'a pas pu être identifiée sans doute
+    return False
 
 
 def main(argv=None) -> int:
@@ -89,12 +116,12 @@ def main(argv=None) -> int:
     courrier = sorted(lus["courrier"], key=lambda m: m.date)
     classer(courrier)
     try:
-        suivi = candidatures.charger()
+        suivi = candidatures.charger(args.sortie)
     except Exception as e:
-        log.warning("Google Sheet des candidatures illisible : %s", e.__class__.__name__)
+        log.warning("Fichier de candidatures illisible : %s", e.__class__.__name__)
         suivi = None
-    for m in courrier:
-        relier_candidatures(m, suivi)
+    if suivi and sum(relier_candidatures(m, suivi) for m in courrier):
+        suivi.enregistrer(Path(args.sortie) / candidatures.FICHIER)
 
     gardes = [m for m in courrier if m.tri.get("categorie") != "ignorer"]
     gardes.sort(key=lambda m: (m.tri.get("priorite", 2), {"recruteur": 0, "action": 1}.get(m.tri.get("categorie"), 2)))
