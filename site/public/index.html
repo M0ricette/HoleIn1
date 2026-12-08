@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>HoleIn1</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="entete">
+    <div class="marque">
+      <span class="logo">HoleIn1</span>
+      <span class="jour" id="jour"></span>
+    </div>
+    <nav id="onglets">
+      <button data-onglet="accueil" class="actif">Aujourd'hui</button>
+      <button data-onglet="offres">Offres</button>
+      <button data-onglet="mails">Mails</button>
+      <button data-onglet="veille">Veille</button>
+      <button data-onglet="candidatures">Candidatures</button>
+      <button data-onglet="notes">Notes</button>
+    </nav>
+    <a class="sortie" href="/deconnexion">Se déconnecter</a>
+  </header>
+
+  <main>
+    <section id="accueil" class="onglet actif"></section>
+    <section id="offres" class="onglet">
+      <div class="filtres">
+        <input type="search" id="f-texte" placeholder="Rechercher un poste, une entreprise…">
+        <select id="f-contrat"><option value="">Tous contrats</option></select>
+        <label><input type="checkbox" id="f-nouvelles" checked> Nouvelles seulement</label>
+        <label><input type="checkbox" id="f-postulees"> Montrer celles où j'ai postulé</label>
+        <label><input type="checkbox" id="f-masquees"> Montrer les masquées</label>
+      </div>
+      <p class="compte" id="offres-compte"></p>
+      <div id="offres-liste" class="liste"></div>
+    </section>
+    <section id="mails" class="onglet"></section>
+    <section id="veille" class="onglet"></section>
+    <section id="candidatures" class="onglet">
+      <div class="barre">
+        <div id="cand-stats" class="stats"></div>
+        <div class="actions">
+          <button id="cand-csv" class="secondaire">Télécharger en CSV</button>
+          <button id="cand-xlsx" class="secondaire">Télécharger en Excel</button>
+        </div>
+      </div>
+      <details class="ajout">
+        <summary>Ajouter une candidature</summary>
+        <form id="cand-form">
+          <input name="structure" placeholder="Entreprise ou structure" required>
+          <input name="poste" placeholder="Intitulé du poste" required>
+          <input name="lien" type="url" placeholder="Lien de l'offre">
+          <input name="plateforme" placeholder="Plateforme : LinkedIn, site de l'employeur…">
+          <input name="date" type="date" required>
+          <button>Ajouter</button>
+        </form>
+      </details>
+      <input type="search" id="cand-recherche" placeholder="Filtrer les candidatures…">
+      <div id="cand-table" class="table-boite"></div>
+    </section>
+    <section id="notes" class="onglet">
+      <div class="deux-colonnes">
+        <div>
+          <h2>To-do</h2>
+          <form id="todo-form" class="ligne-form">
+            <input name="texte" placeholder="Nouvelle tâche" required>
+            <input name="echeance" type="date" title="Échéance">
+            <button>Ajouter</button>
+          </form>
+          <ul id="todo-liste" class="todo"></ul>
+        </div>
+        <div>
+          <h2>Notes</h2>
+          <form id="note-form">
+            <textarea name="texte" rows="4" placeholder="Une idée, un retour d'entretien, une piste…" required></textarea>
+            <button>Enregistrer la note</button>
+          </form>
+          <div id="notes-liste"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="question">
+    <form method="dialog">
+      <p class="q-titre">As-tu candidaté ?</p>
+      <p id="q-offre"></p>
+      <div class="q-boutons">
+        <button value="oui" class="principal">Oui, je l'ajoute au suivi</button>
+        <button value="non" class="secondaire">Non</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="message" role="status"></div>
+</body>
+</html>
