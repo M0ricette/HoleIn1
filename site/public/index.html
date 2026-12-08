@@ -9,28 +9,26 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <header class="ciel">
-    <div class="ciel-haut">
-      <span class="logo">HoleIn1</span>
+  <header class="barre-haut">
+    <div class="interieur">
+      <a class="marque" href="#accueil" data-aller="accueil"><span class="balle" aria-hidden="true">1</span>HoleIn1</a>
+      <nav id="onglets" aria-label="Rubriques">
+        <button data-onglet="accueil" class="actif">Aujourd'hui</button>
+        <button data-onglet="offres">Offres</button>
+        <button data-onglet="mails">Mails</button>
+        <button data-onglet="veille">Veille</button>
+        <button data-onglet="candidatures">Candidatures</button>
+        <button data-onglet="notes">Notes</button>
+      </nav>
       <a class="sortie" href="/deconnexion">Se déconnecter</a>
     </div>
-    <div class="salut">
-      <p class="bonjour" id="bonjour">Bonjour Simon</p>
-      <h1 class="date" id="date">&nbsp;</h1>
-      <p class="resume" id="resume"></p>
-    </div>
-    <div class="soleil" aria-hidden="true"></div>
-    <nav id="onglets" aria-label="Rubriques">
-      <button data-onglet="accueil" class="actif">Aujourd'hui</button>
-      <button data-onglet="offres">Offres</button>
-      <button data-onglet="mails">Mails</button>
-      <button data-onglet="veille">Veille</button>
-      <button data-onglet="candidatures">Candidatures</button>
-      <button data-onglet="notes">Notes</button>
-    </nav>
   </header>
 
   <main>
+    <div class="entete-page">
+      <h1 id="titre-page">&nbsp;</h1>
+      <p id="resume"></p>
+    </div>
     <section id="accueil" class="onglet actif"></section>
     <section id="offres" class="onglet">
       <div class="filtres">
