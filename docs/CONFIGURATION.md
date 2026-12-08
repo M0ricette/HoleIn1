@@ -43,6 +43,17 @@ Seule la colonne *Structure* est obligatoire. *Statut*, *Date de candidature*, *
 
 `FT_CLIENT_ID` et `FT_CLIENT_SECRET`, créés gratuitement sur https://francetravail.io, activent l'API officielle, plus complète que les pages publiques.
 
+## 6. Site privé
+
+Le site est publié sur Cloudflare Pages après chaque récap. Toutes ses pages, ses données et son API passent par une fonction qui exige une session : sans mot de passe, seule la page de connexion répond. Le suivi des candidatures, les notes et la to-do modifiés depuis le site sont écrits directement dans `HoleIn1-donnees`, avec le jeton `DONNEES_TOKEN`.
+
+1. Créer un compte gratuit sur https://dash.cloudflare.com/sign-up.
+2. **Profil › API Tokens › Create Token › Custom token** : permission *Account › Cloudflare Pages › Edit*, sur son compte. Secret `CLOUDFLARE_API_TOKEN`.
+3. L'identifiant du compte, visible dans l'adresse du tableau de bord (`dash.cloudflare.com/<identifiant>`) : secret `CLOUDFLARE_ACCOUNT_ID`.
+4. Secret `SITE_PASSWORD` : une phrase de passe d'au moins quatre ou cinq mots, propre à ce site.
+
+Le workflow *Publier le site* crée le projet au premier passage et affiche l'adresse du site, en `.pages.dev`. Changer `SITE_PASSWORD` ferme toutes les sessions ouvertes.
+
 ## Vérifier
 
 Onglet **Actions › Récap du matin › Run workflow**, en cochant *Relancer même si le récap du jour existe déjà*. Le résumé de l'exécution n'affiche que des chiffres ; le détail est dans `HoleIn1-donnees`.

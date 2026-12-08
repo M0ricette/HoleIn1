@@ -9,7 +9,7 @@ Chaque matin à 7h, un workflow GitHub Actions collecte ce qui compte pour ma re
 | Recherche d'offres | ✅ en place |
 | Tri des mails | ✅ en place |
 | Veille cyber et topo d'entretien | ✅ en place |
-| Page privée, notes et to-do | à venir |
+| Site privé, notes et to-do | ✅ en place |
 | Notions, ISO 27001, prépa entretiens | à venir |
 
 ## Recherche d'offres
@@ -31,6 +31,12 @@ Le contenu des mails est traité comme une donnée non fiable : il est passé au
 Une douzaine de flux sont lus chaque matin : le CERT-FR, Le Monde Informatique, ZATAZ, Numerama, la CNIL, BleepingComputer, The Hacker News, The Record, SecurityWeek, Krebs on Security et Dark Reading, ainsi que le catalogue de la CISA des failles réellement exploitées. Les articles qui parlent du même événement sont regroupés, puis Claude retient les sujets qui comptent et rédige un topo d'entretien : un paragraphe d'une minute, à la première personne, pour répondre à « quelle actualité cyber vous a marqué récemment ? », avec la relance probable du recruteur et les notions à maîtriser. Tous les topos sont gardés pour réviser avant un entretien.
 
 Comme pour les mails, le texte des articles est une donnée non fiable : le modèle ne désigne les articles que par leur numéro, si bien que les liens affichés sont toujours ceux des flux.
+
+## Site privé
+
+Une seule page à ouvrir le matin, publiée sur Cloudflare Pages après chaque récap : le topo du jour, les mails à traiter, les meilleures offres, la to-do et les notes. Quand je clique sur « Candidater » puis reviens sur la page, elle me demande si j'ai postulé et ajoute la ligne au suivi avec la date. Le suivi se modifie depuis le site et se télécharge en CSV ou en Excel, le fichier .xlsx étant écrit dans le navigateur sans bibliothèque externe.
+
+Tout passe par une fonction Cloudflare qui exige une session signée : pages, données et API. L'écriture n'accepte que trois fichiers, exige un en-tête maison et la même origine, et la politique de sécurité du contenu n'autorise que les scripts du site. Le texte venu des mails et des offres est toujours échappé avant affichage.
 
 ## Confidentialité
 
